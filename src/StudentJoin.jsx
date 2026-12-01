@@ -90,7 +90,8 @@ function Room({ saved, onLeave }) {
         if (p === 'question' || p === 'finale_question') playToll()
         if ((p === 'reveal' || p === 'finale_reveal') && d.reveal) {
           const me = d.me.name
-          if (d.reveal.revived?.includes(me)) playRevive()
+          if (d.reveal.revived?.includes(me) || d.reveal.swaps?.some((x) => x.ghost === me)) playRevive()
+          else if (d.reveal.swaps?.some((x) => x.living === me)) playCurse()
           else if (d.reveal.escaped?.includes(me)) playEscape()
           else if (d.reveal.right?.includes(me)) playRight()
           else if (d.reveal.crypt?.includes(me)) playCurse()
@@ -161,7 +162,7 @@ function Room({ saved, onLeave }) {
       : survived ? <Fate title="You climbed out!" text="Still alive. Don't miss the next one." />
         : <Note title={reveal.lost?.length ? 'The Crypt claimed someone…' : 'Everyone climbed out'} text="Watch the projector." />
   } else if (phase === 'finale_intro') {
-    body = <Note title="The race to the gate" text={`Every right answer is a step. You start on step ${me.position}; the gate is step ${game.gate}. At the gate you get 500-point questions: ${game.gate_locks} right in a row opens it, and a miss knocks you back a step.`} />
+    body = <Note title="The race to the gate" text={`Every right answer is a step. You start on step ${me.position}; the gate is step ${game.gate}. ${me.alive ? 'Watch out: a ghost that passes you steals your life force.' : 'Pass a living player and you steal their life force!'} At the gate you get 500-point questions: ${game.gate_locks} right in a row opens it, and a miss knocks you back a step.`} />
   } else body = <Note title="Hold on…" text="" />
 
   return (
@@ -236,7 +237,11 @@ function MyReveal({ me, reveal, reviveAfter }) {
 
 function MyFinale({ me, reveal, gate, locks = 3 }) {
   const right = reveal.right?.includes(me.name)
+  const stole = reveal.swaps?.find((x) => x.ghost === me.name)
+  const lostTo = reveal.swaps?.find((x) => x.living === me.name)
   if (reveal.escaped?.includes(me.name)) return <Fate title="You escaped!" text={`All ${locks} locks open: through the gate before the night was over.`} escape />
+  if (stole) return <Fate title="Life stolen!" text={`You passed ${stole.living} and took their life force. You're alive again: keep running!`} />
+  if (lostTo) return <Fate ghost title="Your life was stolen!" text={`${lostTo.ghost} passed you and took your life force. Pass someone living to take a life back!`} />
   if (me.position > gate) return <Fate title="You escaped!" text="Watch the others try to make it out." escape />
   if (reveal.opened?.includes(me.name)) return <Fate title={`Lock ${me.ghost_right} of ${locks} open!`} text={`${locks - me.ghost_right} more 500-point question${locks - me.ghost_right === 1 ? '' : 's'} in a row and you're out.`} />
   if (reveal.knocked?.includes(me.name)) return <Fate cursed title="Knocked back!" text={`The gate's answer was: ${reveal.gate?.answer ?? '…'}. One step back; reach the gate again and the locks start over.`} />

@@ -39,6 +39,7 @@ export default function Board({ session, onLobby, onNewGame }) {
       playOrgan()
       if (d.reveal?.revived?.length) setTimeout(playRevive, 700)
       if (d.reveal?.escaped?.length) setTimeout(playEscape, 700)
+      if (d.reveal?.swaps?.length) setTimeout(playCurse, 300)
     } else if (p === 'crypt_result' && d.reveal?.lost?.length) playCurse()
   }
 
@@ -142,6 +143,12 @@ export default function Board({ session, onLobby, onNewGame }) {
             {phase === 'finale_reveal' && <div className="mt-4"><GatePath players={players} gate={game.gate} locks={game.gate_locks} compact={players.length > 16} /></div>}
             {phase === 'finale_reveal' ? (
               <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                {reveal.swaps?.length > 0 && (
+                  <div className="rise rounded-xl border-2 border-ghost bg-ghost/10 p-3 md:col-span-2 xl:col-span-4">
+                    <p className="font-display font-bold uppercase text-ghost">👻 Life force stolen!</p>
+                    <p className="mt-1 text-lg">{reveal.swaps.map((x) => <span key={x.ghost} className="mr-4 inline-block"><b className="text-accent">{x.ghost}</b> passed <b className="text-ghost">{x.living}</b> and took their life.</span>)}</p>
+                  </div>
+                )}
                 <NameList title="🏃 Reached the gate" names={reveal.arrived} tone="text-accent" empty="Nobody this time." />
                 <NameList title="🔓 Opened a lock" names={reveal.opened} tone="text-ok" empty="—" />
                 <NameList title="⬅️ Knocked back" names={reveal.knocked} tone="text-fire" empty="—" />
@@ -222,7 +229,7 @@ export default function Board({ session, onLobby, onNewGame }) {
           <Stage>
             <div className="text-center">
               <h2 className="poster text-6xl">The race to the gate</h2>
-              <p className="mt-2 text-xl">Every right answer is a step, and the living start 3 steps ahead. The gate has {game.gate_locks} locks: at the gate you get a 500-point question, and it takes {game.gate_locks} right in a row to get out. A miss knocks you back a step.</p>
+              <p className="mt-2 text-xl">Every right answer is a step, and the living start 3 steps ahead. Ghosts: pass a living player and you steal their life force! The gate has {game.gate_locks} locks: at the gate you get a 500-point question, and it takes {game.gate_locks} right in a row to get out. A miss knocks you back a step.</p>
             </div>
             <div className="mt-5"><GatePath players={players} gate={game.gate} locks={game.gate_locks} compact={players.length > 16} /></div>
             <Continue busy={busy} onClick={() => advance(true)}>🔔 Run!</Continue>
