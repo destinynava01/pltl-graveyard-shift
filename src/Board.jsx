@@ -132,7 +132,8 @@ export default function Board({ session, onLobby, onNewGame }) {
 
         {(phase === 'reveal' || phase === 'finale_reveal') && reveal && (
           <Stage>
-            <RevealCard reveal={reveal} />
+            <RevealCard reveal={reveal} compact={phase === 'finale_reveal'} />
+            {phase === 'finale_reveal' && <div className="mt-4"><GatePath players={players} gate={game.gate} compact={players.length > 16} /></div>}
             <div className="mt-4 grid gap-3 md:grid-cols-3">
               <NameList title="✅ Got it" names={reveal.right} tone="text-ok" />
               {phase === 'reveal'
@@ -146,7 +147,6 @@ export default function Board({ session, onLobby, onNewGame }) {
                 {phase === 'finale_reveal' ? (reveal.escaped?.length || game.finale_no >= game.max_finale ? 'See who escaped' : 'Next question →') : reveal.crypt?.length ? '⬇️ To the Crypt' : 'Next question →'}
               </Continue>
             </div>
-            {phase === 'finale_reveal' && <div className="mt-4"><GatePath players={players} gate={game.gate} compact={players.length > 16} /></div>}
           </Stage>
         )}
 
@@ -255,13 +255,14 @@ function QuestionCard({ q, left, answered, expected }) {
   )
 }
 
-function RevealCard({ reveal }) {
+// compact (the race): a smaller picture and the answers in one row, so the path to the gate fits on the screen
+function RevealCard({ reveal, compact = false }) {
   const total = reveal.counts.reduce((a, b) => a + b, 0) || 1
   return (
     <div>
-      <p className="text-2xl font-semibold leading-snug"><MathText text={reveal.text} /></p>
-      {reveal.image_path && <QuestionImage path={reveal.image_path} className="mt-3 max-h-48" />}
-      <ol className="mt-4 grid gap-3 md:grid-cols-2">
+      <p className={`${compact ? 'text-xl' : 'text-2xl'} font-semibold leading-snug`}><MathText text={reveal.text} /></p>
+      {reveal.image_path && <QuestionImage path={reveal.image_path} className={`mt-3 ${compact ? 'max-h-24' : 'max-h-48'}`} />}
+      <ol className={`mt-4 grid gap-3 ${compact ? 'md:grid-cols-4' : 'md:grid-cols-2'}`}>
         {reveal.choices.map((c, i) => {
           const right = c === reveal.answer
           return (
