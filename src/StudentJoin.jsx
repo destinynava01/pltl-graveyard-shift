@@ -142,11 +142,12 @@ function Room({ saved, onLeave }) {
   if (game.status === 'setup') body = <Note title="You're in!" text="Watch the projector. The gates open soon." />
   else if (game.status === 'finished' || phase === 'over') body = <Finished me={me} />
   else if (phase === 'ready') body = <Note title="The gates are open" text="Every question counts. Miss one and you'll face the Crypt." />
+  else if (phase === 'finale_question' && me.position > game.gate) body = <Fate title="You escaped!" text="You're through the gate. Watch the others try to make it out." escape />
   else if ((phase === 'question' || phase === 'finale_question') && view.question) {
-    body = <Question key={view.question.key} q={view.question} mine={view.my_answer} left={left} busy={busy} finale={phase === 'finale_question'}
+    body = <Question key={view.question.key} q={view.question} mine={view.my_answer} left={left} busy={busy} finale={phase === 'finale_question'} lock={view.question.gate ? me.ghost_right + 1 : 0} locks={game.gate_locks}
       onAnswer={(choice) => send({ action: 'answer', key: view.question.key, choice }, () => playLock())} />
   } else if (phase === 'reveal' && reveal) body = <MyReveal me={me} reveal={reveal} reviveAfter={game.revive_after} />
-  else if (phase === 'finale_reveal' && reveal) body = <MyFinale me={me} reveal={reveal} gate={game.gate} />
+  else if (phase === 'finale_reveal' && reveal) body = <MyFinale me={me} reveal={reveal} gate={game.gate} locks={game.gate_locks} />
   else if (phase === 'crypt') {
     body = me.in_crypt && view.challenge
       ? (view.challenge.kind === 'graves'
@@ -160,7 +161,7 @@ function Room({ saved, onLeave }) {
       : survived ? <Fate title="You climbed out!" text="Still alive. Don't miss the next one." />
         : <Note title={reveal.lost?.length ? 'The Crypt claimed someone…' : 'Everyone climbed out'} text="Watch the projector." />
   } else if (phase === 'finale_intro') {
-    body = <Note title="The race to the gate" text={`Every right answer is a step. You start on step ${me.position}; the gate is step ${game.gate}.`} />
+    body = <Note title="The race to the gate" text={`Every right answer is a step. You start on step ${me.position}; the gate is step ${game.gate}. At the gate you get 500-point questions: ${game.gate_locks} right in a row opens it, and a miss knocks you back a step.`} />
   } else body = <Note title="Hold on…" text="" />
 
   return (
@@ -171,10 +172,10 @@ function Room({ saved, onLeave }) {
             {me.alive ? <Lantern className="h-8 w-7 shrink-0" /> : <Ghost className="bob h-8 w-8 shrink-0" />}
             <div className="min-w-0">
               <p className="truncate text-lg font-bold">{me.name}</p>
-              <p className={`text-xs font-bold ${me.alive ? 'text-accent' : 'text-ghost'}`}>{me.alive ? `Alive · ${me.score} pts` : `Ghost · ${me.ghost_right} of ${game.revive_after} to come back`}</p>
+              <p className={`text-xs font-bold ${me.alive ? 'text-accent' : 'text-ghost'}`}>{me.alive ? `Alive · ${me.score} pts` : phase.startsWith('finale') || phase === 'over' ? 'Ghost' : `Ghost · ${me.ghost_right} of ${game.revive_after} to come back`}</p>
             </div>
           </div>
-          <p className="text-right text-xs text-muted">{phase.startsWith('finale') ? `Step ${me.position} of ${game.gate}` : game.round_no ? `Round ${game.round_no} of ${game.rounds_total}` : ''}</p>
+          <p className="text-right text-xs text-muted">{phase.startsWith('finale') ? (me.position > game.gate ? 'Escaped!' : me.position === game.gate ? `At the gate · ${me.ghost_right} of ${game.gate_locks} locks` : `Step ${me.position} of ${game.gate}`) : game.round_no ? `Round ${game.round_no} of ${game.rounds_total}` : ''}</p>
         </header>
         {body}
         {error && <p className="rounded-lg bg-bad-soft px-3 py-2 text-center font-bold text-bad">{error}</p>}
@@ -190,13 +191,13 @@ function Timer({ left }) {
 }
 
 // A question: tap an answer to lock it in (the first tap counts)
-function Question({ q, mine, left, busy, onAnswer, finale }) {
+function Question({ q, mine, left, busy, onAnswer, finale, lock = 0, locks = 3 }) {
   const [zoom, setZoom] = useState(false)
   const over = left !== null && left <= 0
   return (
     <Paper>
       <div className="flex items-center justify-between gap-2">
-        <Label>{finale ? '🚪 Run! A right answer is a step' : 'Answer before the bell'}</Label>
+        <Label className={lock ? '!text-accent' : ''}>{lock ? `🔒 The gate · lock ${lock} of ${locks} · 500 points` : finale ? '🚪 Run! A right answer is a step' : 'Answer before the bell'}</Label>
         <Timer left={left} />
       </div>
       <p className="mt-2 text-lg font-semibold"><MathText text={q.text} /></p>
@@ -233,9 +234,13 @@ function MyReveal({ me, reveal, reviveAfter }) {
   )
 }
 
-function MyFinale({ me, reveal, gate }) {
+function MyFinale({ me, reveal, gate, locks = 3 }) {
   const right = reveal.right?.includes(me.name)
-  if (reveal.escaped?.includes(me.name)) return <Fate title="You escaped!" text="Through the gate before the night was over." escape />
+  if (reveal.escaped?.includes(me.name)) return <Fate title="You escaped!" text={`All ${locks} locks open: through the gate before the night was over.`} escape />
+  if (me.position > gate) return <Fate title="You escaped!" text="Watch the others try to make it out." escape />
+  if (reveal.opened?.includes(me.name)) return <Fate title={`Lock ${me.ghost_right} of ${locks} open!`} text={`${locks - me.ghost_right} more 500-point question${locks - me.ghost_right === 1 ? '' : 's'} in a row and you're out.`} />
+  if (reveal.knocked?.includes(me.name)) return <Fate cursed title="Knocked back!" text={`The gate's answer was: ${reveal.gate?.answer ?? '…'}. One step back; reach the gate again and the locks start over.`} />
+  if (reveal.arrived?.includes(me.name)) return <Fate title="You reached the gate!" text={`Now the locks: ${locks} 500-point questions in a row to get out.`} />
   return (
     <Paper className="text-center">
       <p className={`font-display text-3xl font-bold uppercase ${right ? 'text-ok' : 'text-muted'}`}>{right ? 'One step closer!' : 'Stuck in place'}</p>

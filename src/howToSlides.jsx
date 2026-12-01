@@ -35,7 +35,7 @@ export const SLIDES = [
   },
   {
     title: 'The race to the gate',
-    text: 'After the last round, everyone races to the cemetery gate. The living start three steps ahead of the ghosts, and every right answer is a step. The first one through the gate escapes. Afterward, your leader can go over every question with the answers.',
+    text: 'After the last round, everyone races to the cemetery gate. The living start three steps ahead of the ghosts, and every right answer is a step. The gate has three locks: at the gate you get a 500-point question, and it takes three right in a row to get out. A miss knocks you back a step. Afterward, your leader can go over every question with the answers.',
     art: (
       <Panel className="!max-w-lg">
         <GatePath gate={8} compact players={[{ id: 'a', name: 'Maya', alive: true, position: 6 }, { id: 'b', name: 'Leo', alive: true, position: 4 }, { id: 'c', name: 'Sam', alive: false, position: 3 }]} />

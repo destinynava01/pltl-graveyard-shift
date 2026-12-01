@@ -125,24 +125,40 @@ export default function Board({ session, onLobby, onNewGame }) {
 
         {(phase === 'question' || phase === 'finale_question') && board.question && (
           <Stage>
-            <QuestionCard q={board.question} left={left} answered={board.expected - board.waiting} expected={board.expected} />
+            <div className={board.gate_question ? 'grid gap-5 lg:grid-cols-[3fr_2fr]' : ''}>
+              <QuestionCard q={board.question} left={left} answered={board.expected - board.waiting} expected={board.expected} compact={Boolean(board.gate_question)} />
+              {board.gate_question && <GateCard q={board.gate_question} players={players} locks={game.gate_locks} gate={game.gate} />}
+            </div>
             <div className="mt-3 flex justify-end"><Button variant="outline" className="!px-4 !py-2 text-sm" disabled={busy} onClick={() => advance(true)}>Skip the timer</Button></div>
           </Stage>
         )}
 
         {(phase === 'reveal' || phase === 'finale_reveal') && reveal && (
           <Stage>
-            <RevealCard reveal={reveal} compact={phase === 'finale_reveal'} />
-            {phase === 'finale_reveal' && <div className="mt-4"><GatePath players={players} gate={game.gate} compact={players.length > 16} /></div>}
-            <div className="mt-4 grid gap-3 md:grid-cols-3">
-              <NameList title="✅ Got it" names={reveal.right} tone="text-ok" />
-              {phase === 'reveal'
-                ? <NameList title="⬇️ Down to the Crypt" names={reveal.crypt} tone="text-fire" empty="Nobody! Everyone alive got it." />
-                : <NameList title="🚪 Through the gate" names={reveal.escaped} tone="text-accent" empty="Nobody yet. Keep running!" />}
-              {phase === 'reveal' && <NameList title="✨ Back from the dead" names={reveal.revived} tone="text-ghost" empty={`Ghosts come back after ${game.revive_after} right answers.`} />}
+            <div className={phase === 'finale_reveal' && reveal.gate ? 'grid gap-5 lg:grid-cols-[3fr_2fr]' : ''}>
+              <RevealCard reveal={reveal} compact={phase === 'finale_reveal'} />
+              {phase === 'finale_reveal' && reveal.gate && <RevealCard reveal={reveal.gate} compact gate />}
             </div>
+            {phase === 'finale_reveal' && <div className="mt-4"><GatePath players={players} gate={game.gate} locks={game.gate_locks} compact={players.length > 16} /></div>}
+            {phase === 'finale_reveal' ? (
+              <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                <NameList title="🏃 Reached the gate" names={reveal.arrived} tone="text-accent" empty="Nobody this time." />
+                <NameList title="🔓 Opened a lock" names={reveal.opened} tone="text-ok" empty="—" />
+                <NameList title="⬅️ Knocked back" names={reveal.knocked} tone="text-fire" empty="—" />
+                <NameList title="🚪 Through the gate" names={reveal.escaped} tone="text-accent" empty={`Nobody yet: the gate takes ${game.gate_locks} 500s in a row.`} />
+              </div>
+            ) : (
+              <div className="mt-4 grid gap-3 md:grid-cols-3">
+                <NameList title="✅ Got it" names={reveal.right} tone="text-ok" />
+                <NameList title="⬇️ Down to the Crypt" names={reveal.crypt} tone="text-fire" empty="Nobody! Everyone alive got it." />
+                <NameList title="✨ Back from the dead" names={reveal.revived} tone="text-ghost" empty={`Ghosts come back after ${game.revive_after} right answers.`} />
+              </div>
+            )}
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-              <ReportProblem call={call} location={`${heading} · the reveal`} question={reveal.text} questionId={reveal.question_id} />
+              <div className="flex flex-wrap gap-4">
+                <ReportProblem call={call} location={`${heading} · the reveal`} question={reveal.text} questionId={reveal.question_id} />
+                {reveal.gate && <ReportProblem call={call} location={`${heading} · the gate's question`} question={reveal.gate.text} questionId={reveal.gate.question_id} />}
+              </div>
               <Continue busy={busy} onClick={() => advance(true)} inline>
                 {phase === 'finale_reveal' ? (reveal.escaped?.length || game.finale_no >= game.max_finale ? 'See who escaped' : 'Next question →') : reveal.crypt?.length ? '⬇️ To the Crypt' : 'Next question →'}
               </Continue>
@@ -206,14 +222,14 @@ export default function Board({ session, onLobby, onNewGame }) {
           <Stage>
             <div className="text-center">
               <h2 className="poster text-6xl">The race to the gate</h2>
-              <p className="mt-2 text-xl">Every right answer is a step. The living start {3} steps ahead. First through the gate escapes!</p>
+              <p className="mt-2 text-xl">Every right answer is a step, and the living start 3 steps ahead. The gate has {game.gate_locks} locks: at the gate you get a 500-point question, and it takes {game.gate_locks} right in a row to get out. A miss knocks you back a step.</p>
             </div>
-            <div className="mt-5"><GatePath players={players} gate={game.gate} compact={players.length > 16} /></div>
+            <div className="mt-5"><GatePath players={players} gate={game.gate} locks={game.gate_locks} compact={players.length > 16} /></div>
             <Continue busy={busy} onClick={() => advance(true)}>🔔 Run!</Continue>
           </Stage>
         )}
 
-        {phase === 'finale_question' && <div className="mt-4"><GatePath players={players} gate={game.gate} compact /></div>}
+        {phase === 'finale_question' && <div className="mt-4"><GatePath players={players} gate={game.gate} locks={game.gate_locks} compact /></div>}
 
         {!finale && phase !== 'ready' && <Roster players={players} reviveAfter={game.revive_after} />}
       </section>
@@ -233,11 +249,27 @@ function Continue({ children, busy, onClick, inline = false }) {
   )
 }
 
-function QuestionCard({ q, left, answered, expected }) {
+// The gate's 500-point question (beside the race's), and who's at the gate with how many locks they've opened
+function GateCard({ q, players, locks, gate }) {
+  const here = players.filter((p) => p.position === gate)
+  return (
+    <div className="rounded-xl border-2 border-accent bg-accent-soft/40 p-4">
+      <Label className="!text-accent">🔒 The gate · 500-point question</Label>
+      <p className="mt-2 text-xl font-semibold leading-snug"><MathText text={q.text} /></p>
+      {q.image_path && <QuestionImage path={q.image_path} className="mt-2 max-h-32" />}
+      <ol className="mt-3 grid gap-2">
+        {q.choices.map((c, i) => <li key={i} className="flex items-center gap-2 rounded-lg border border-line bg-panel px-3 py-2"><b className="font-display text-accent">{LETTERS[i]}</b><ChoiceContent choice={c} imageClassName="max-h-16" /></li>)}
+      </ol>
+      <p className="mt-3 text-sm">At the gate: {here.map((p) => <span key={p.id} className="mr-2 inline-block font-bold">{p.name} {'🔓'.repeat(p.ghost_right)}{'🔒'.repeat(Math.max(0, locks - p.ghost_right))}{p.answered ? ' ✓' : ''}</span>)}</p>
+    </div>
+  )
+}
+
+function QuestionCard({ q, left, answered, expected, compact = false }) {
   return (
     <div>
       <div className="flex items-start justify-between gap-4">
-        <p className="text-3xl font-semibold leading-snug"><MathText text={q.text} /></p>
+        <p className={`${compact ? 'text-2xl' : 'text-3xl'} font-semibold leading-snug`}><MathText text={q.text} /></p>
         <div className="shrink-0 text-center">
           <p className={`font-display text-6xl font-bold tabular-nums ${left !== null && left <= 5 ? 'blink text-fire' : 'text-accent'}`}>{left === null ? '' : Math.max(0, Math.ceil(left))}</p>
           <p className="text-sm text-muted">{answered} of {expected} in</p>
@@ -246,7 +278,7 @@ function QuestionCard({ q, left, answered, expected }) {
       {q.image_path && <QuestionImage path={q.image_path} className="mt-3 max-h-64" />}
       <ol className="mt-4 grid gap-3 md:grid-cols-2">
         {q.choices.map((c, i) => (
-          <li key={i} className="flex items-center gap-3 rounded-xl border border-line bg-panel px-4 py-3 text-2xl">
+          <li key={i} className={`flex items-center gap-3 rounded-xl border border-line bg-panel px-4 py-3 ${compact ? 'text-xl' : 'text-2xl'}`}>
             <b className="font-display text-accent">{LETTERS[i]}</b><ChoiceContent choice={c} imageClassName="max-h-28" />
           </li>
         ))}
@@ -256,13 +288,14 @@ function QuestionCard({ q, left, answered, expected }) {
 }
 
 // compact (the race): a smaller picture and the answers in one row, so the path to the gate fits on the screen
-function RevealCard({ reveal, compact = false }) {
+function RevealCard({ reveal, compact = false, gate = false }) {
   const total = reveal.counts.reduce((a, b) => a + b, 0) || 1
   return (
-    <div>
+    <div className={gate ? 'rounded-xl border-2 border-accent bg-accent-soft/40 p-3' : ''}>
+      {gate && <Label className="!text-accent">🔒 The gate&apos;s 500-point question</Label>}
       <p className={`${compact ? 'text-xl' : 'text-2xl'} font-semibold leading-snug`}><MathText text={reveal.text} /></p>
       {reveal.image_path && <QuestionImage path={reveal.image_path} className={`mt-3 ${compact ? 'max-h-24' : 'max-h-48'}`} />}
-      <ol className={`mt-4 grid gap-3 ${compact ? 'md:grid-cols-4' : 'md:grid-cols-2'}`}>
+      <ol className={`mt-4 grid gap-3 ${gate ? '' : compact ? 'md:grid-cols-4' : 'md:grid-cols-2'}`}>
         {reveal.choices.map((c, i) => {
           const right = c === reveal.answer
           return (

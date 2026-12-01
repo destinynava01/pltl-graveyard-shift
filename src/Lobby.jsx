@@ -123,7 +123,8 @@ export default function Lobby({ onStart, onOpenBoard, hasGame, resume, onCloseGa
             <p className="mt-2 text-muted">
               Everyone plays for themselves. Each round is one question. Miss it and you go down to the <b className="text-ink">Crypt</b>:
               {' '}{CHALLENGES.graves.name} or {CHALLENGES.dig.name}. Lose and you&apos;re a <b className="text-ghost">ghost</b>, who keeps answering and comes back after
-              three right answers. After the last round, everyone races to the <b className="text-ink">gate</b>; the living start ahead.
+              three right answers. After the last round, everyone races to the <b className="text-ink">gate</b> (the living start ahead), and getting
+              through it takes three 500-point questions in a row.
             </p>
           </div>
         </Paper>

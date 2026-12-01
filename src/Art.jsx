@@ -103,7 +103,7 @@ export function Tombstone({ n, state = '', onClick, disabled, className = '' }) 
 }
 
 // The finale's path: steps 0..gate, each player's marker on their step
-export function GatePath({ players, gate, compact = false }) {
+export function GatePath({ players, gate, locks = 3, compact = false }) {
   const byStep = Array.from({ length: gate + 1 }, (_, i) => players.filter((p) => Math.min(p.position, gate) === i))
   return (
     <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${gate + 1}, minmax(0, 1fr))` }}>
@@ -112,7 +112,9 @@ export function GatePath({ players, gate, compact = false }) {
           <span className="text-[10px] font-bold uppercase tracking-wider text-muted">{i === gate ? '🚪 Gate' : i === 0 ? 'Crypt' : i}</span>
           {here.map((p) => (
             <span key={p.id} className={`max-w-full truncate rounded px-1 text-center ${compact ? 'text-[10px]' : 'text-xs'} font-bold ${p.alive ? 'bg-accent/20 text-accent' : 'bg-ghost/20 text-ghost'}`} title={p.name}>
-              {p.alive ? '🏮' : '👻'} {p.name}
+              {p.position > gate ? '🚪' : p.alive ? '🏮' : '👻'} {p.name}
+              {i === gate && p.position === gate && <span className="block text-[10px] leading-none">{'🔓'.repeat(p.ghost_right ?? 0)}{'🔒'.repeat(Math.max(0, locks - (p.ghost_right ?? 0)))}</span>}
+              {p.position > gate && <span className="block text-[10px] leading-none">escaped!</span>}
             </span>
           ))}
         </div>

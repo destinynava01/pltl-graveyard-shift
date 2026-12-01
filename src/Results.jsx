@@ -33,7 +33,7 @@ export default function Results({ session, onNewGame, onLobby }) {
   if (!report) return <main className="lab-bg flex min-h-dvh items-center justify-center"><p className="font-display text-xl font-bold tracking-widest text-muted">{error || 'The sun is coming up…'}</p></main>
   const { game, standings, rounds } = report
   const winner = standings[0]
-  const escaped = standings.filter((p) => p.position >= game.gate)
+  const escaped = standings.filter((p) => p.position > game.gate)
 
   return (
     <main className="lab-bg min-h-dvh p-4 text-ink sm:p-8">
@@ -54,7 +54,7 @@ export default function Results({ session, onNewGame, onLobby }) {
                 <b className="w-6 font-display text-lg text-muted">{i + 1}</b>
                 {p.alive ? <Lantern className="h-7 w-6 shrink-0" /> : <Ghost className="h-7 w-7 shrink-0" />}
                 <span className="min-w-0 flex-1 truncate font-bold">{p.name}</span>
-                <span className="text-right text-sm">{p.position >= game.gate ? '🚪 escaped' : `step ${p.position}`}<span className="block text-xs text-muted">{p.score} pts{!p.alive ? ' · ghost' : ''}</span></span>
+                <span className="text-right text-sm">{p.position > game.gate ? '🚪 escaped' : p.position === game.gate ? `at the gate · ${p.locks ?? 0} of ${game.gate_locks ?? 3} locks` : `step ${p.position}`}<span className="block text-xs text-muted">{p.score} pts{!p.alive ? ' · ghost' : ''}</span></span>
               </li>
             ))}
           </ol>
@@ -72,10 +72,10 @@ export default function Results({ session, onNewGame, onLobby }) {
         <section className="mx-auto mt-6 max-w-4xl space-y-3">
           {rounds.map((r, i) => (
             <Paper key={i} pinned={false}>
-              <Label>{r.kind === 'finale' ? `The race · question ${r.no}` : `Round ${r.no}`} · {r.right} of {r.answered} right{r.challenge ? ` · ${CHALLENGES[r.challenge]?.name}: ${r.lost} became ghost${r.lost === 1 ? '' : 's'}` : ''}{r.revived ? ` · ${r.revived} came back` : ''}</Label>
+              <Label>{r.kind === 'gate' ? `The gate · question ${r.no}` : r.kind === 'finale' ? `The race · question ${r.no}` : `Round ${r.no}`} · {r.right} of {r.answered} right{r.challenge ? ` · ${CHALLENGES[r.challenge]?.name}: ${r.lost} became ghost${r.lost === 1 ? '' : 's'}` : ''}{r.revived ? ` · ${r.revived} came back` : ''}</Label>
               <p className="mt-1 text-lg"><MathText text={r.text} /></p>
               <p className="mt-2 text-ok"><b>Answer:</b> <ChoiceContent choice={r.answer} imageClassName="max-h-16" /></p>
-              <ReportProblem call={call} location={r.kind === 'finale' ? `The race, question ${r.no}` : `Round ${r.no}`} question={r.text} questionId={r.question_id} className="mt-2 block" />
+              <ReportProblem call={call} location={r.kind === 'gate' ? `The gate, question ${r.no}` : r.kind === 'finale' ? `The race, question ${r.no}` : `Round ${r.no}`} question={r.text} questionId={r.question_id} className="mt-2 block" />
             </Paper>
           ))}
         </section>
