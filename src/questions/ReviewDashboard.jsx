@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { ReviewFilters } from './ReviewFilters'
+import { useReviewFilters } from './useReviewFilters'
 import { callFunction } from '../api'
 import BackToGame from './BackToGame'
 import ChapterCard from './ChapterCard'
@@ -329,6 +331,11 @@ function ReviewQueue() {
   const [questions, setQuestions] = useState(null)
   const [catalog, setCatalog] = useState([])
   const [errorMessage, setErrorMessage] = useState('')
+  // Subject → course → professor → chapter filters (the catalog says which subject each course is in)
+  const subjectOf = new Map(catalog.map((c) => [c.course_name, c.subject_name]))
+  const filters = useReviewFilters(questions, (question) => ({
+    subject: subjectOf.get(question.course_name) ?? '', course: question.course_name, professor: question.professor_name, chapter: question.topic_name,
+  }))
 
   async function load() {
     try {
@@ -350,7 +357,7 @@ function ReviewQueue() {
 
   // Chapter (course > professor > chapter), then each leader's submission
   const groups = []
-  for (const question of questions) {
+  for (const question of filters.shown) {
     const label = [question.course_name, question.professor_name, question.topic_name]
     const key = label.join(' › ')
     let group = groups.find((g) => g.key === key)
@@ -382,7 +389,11 @@ function ReviewQueue() {
 
       <ChapterProgress />
 
-      {groups.length === 0 ? (
+      {questions.length > 0 && <ReviewFilters filters={filters} selectClass={inputClass} labelClass="text-xs text-muted" />}
+
+      {groups.length === 0 && filters.active ? (
+        <p className="text-xs text-muted">Nothing here for those filters.</p>
+      ) : groups.length === 0 ? (
         <div className="rounded-xl border border-line bg-card p-8 text-center">
           <div className="text-4xl">✅</div>
           <p className="mt-2 text-ink">No questions waiting for review.</p>
